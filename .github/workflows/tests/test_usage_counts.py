@@ -24,7 +24,7 @@ MOCKS = r'''
 uname() { printf '%s\n' "$TEST_ARCH"; }
 date() { [ "$1" = +%s ] && printf '%s\n' "$TEST_NOW"; }
 fetch_usage_asset() {
-  if ( : <&9 ) 2>/dev/null; then
+  if ( : <&9 ) 2>/dev/null || ( : >&9 ) 2>/dev/null; then
     printf 'lock descriptor leaked\n' >> "$TEST_NETWORK"
     return 99
   fi
@@ -43,8 +43,31 @@ mv() {
     command mv "$@"
   fi
 }
-if [ "$TEST_MACOS" = 1 ]; then
-  # Exercise the same lock on macOS, where the flock command is absent.
+if [ "$TEST_LOCK_MODE" = absent ]; then
+  command() {
+    if [ "$#" = 2 ] && [ "$1" = -v ] && [ "$2" = flock ]; then
+      return 1
+    fi
+    builtin command "$@"
+  }
+elif [ "$TEST_LOCK_MODE" = writable ]; then
+  # Byte-range locks require writable access, as with exclusive flock on NFS.
+  flock() {
+    [ "$#" = 2 ] && [ "$1" = "-n" ] || return 1
+    "$TEST_PYTHON" -c '
+import fcntl
+import os
+import stat
+import sys
+
+descriptor = int(sys.argv[1])
+if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+    sys.exit(1)
+fcntl.lockf(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+' "$2"
+  }
+elif [ "$TEST_MACOS" = 1 ]; then
+  # Exercise the actual kernel flock on macOS, where the command is absent.
   flock() {
     [ "$#" = 2 ] && [ "$1" = "-n" ] || return 1
     "$TEST_PYTHON" -c 'import fcntl, sys; fcntl.flock(int(sys.argv[1]), fcntl.LOCK_EX | fcntl.LOCK_NB)' "$2"
@@ -80,6 +103,7 @@ class UsageCountsTests(unittest.TestCase):
         self.state_dir.parent.mkdir()
         self.marker = self.state_dir / "whisperlive.version"
         self.pending = self.state_dir / "whisperlive.pending"
+        self.lock = self.state_dir / "whisperlive.lock" / "lock"
         self.events = self.root / "events"
         self.network = self.root / "unexpected-network"
 
@@ -91,7 +115,8 @@ class UsageCountsTests(unittest.TestCase):
         (self.state_dir.parent / "app-data").touch()
 
     def start(self, *, now=2_000_000, architecture="x86_64", flavor="latest", build="new",
-              mounted=True, opt_out="0", status=0, keep_pending=False, legacy_write="", fail_write="") -> list[str]:
+              mounted=True, opt_out="0", status=0, keep_pending=False, legacy_write="", fail_write="",
+              lock_mode="native") -> list[str]:
         self.events.unlink(missing_ok=True)
         # Omit inherited opt-outs, credentials, BASH_ENV, and build variables.
         env = {
@@ -102,7 +127,7 @@ class UsageCountsTests(unittest.TestCase):
             "WHISPERLIVE_DISABLE_USAGE_COUNTS": opt_out, "TEST_FETCH_STATUS": str(status),
             "TEST_NOW": str(now), "TEST_KEEP_PENDING": "1" if keep_pending else "0",
             "TEST_LEGACY_WRITE": legacy_write, "TEST_FAIL_WRITE": fail_write,
-            "TEST_MACOS": "1" if MACOS else "0", "TEST_PYTHON": sys.executable,
+            "TEST_MACOS": "1" if MACOS else "0", "TEST_PYTHON": sys.executable, "TEST_LOCK_MODE": lock_mode,
         }
         existing = any(self.state_dir.parent.iterdir())
         program = (
@@ -214,6 +239,16 @@ class UsageCountsTests(unittest.TestCase):
         self.assertEqual(self.start(mounted=False), [])
         self.assertFalse(self.state_dir.exists())
 
+    def test_unmounted_start_preserves_existing_marker_and_pending_report(self) -> None:
+        self.previous("latest-old")
+        self.assertEqual(self.start(status=1), [UPGRADE])
+        pending = self.pending.read_bytes()
+        for opt_out in ("0", "1"):
+            with self.subTest(opt_out=opt_out):
+                self.assertEqual(self.start(now=2_000_900, mounted=False, opt_out=opt_out), [])
+                self.assertEqual(self.marker.read_text(), "latest-old\n")
+                self.assertEqual(self.pending.read_bytes(), pending)
+
     def test_rejects_invalid_pending_asset_and_record(self) -> None:
         self.previous("latest-old")
         for payload in (
@@ -259,12 +294,44 @@ class UsageCountsTests(unittest.TestCase):
         os.mkfifo(self.pending)
         self.assertEqual(self.start(), [])
 
+    def test_writable_lock_reuses_existing_lock_directory(self) -> None:
+        self.lock.parent.mkdir(parents=True, mode=0o700)
+        self.assertEqual(self.start(lock_mode="writable"), [UPGRADE])
+        self.assertTrue(self.lock.is_file())
+        self.assertEqual(self.lock.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.lock.read_bytes(), b"")
+
+    def test_missing_flock_keeps_reporting_available(self) -> None:
+        self.assertEqual(self.start(lock_mode="absent"), [CPU_AMD64])
+        self.assertEqual(self.marker.read_text(), "latest-new\n")
+        self.assertFalse(self.lock.parent.exists())
+
+    def test_unsafe_lock_paths_skip_reporting(self) -> None:
+        self.state_dir.mkdir()
+        target_dir = self.root / "lock-target"
+        target_dir.mkdir()
+        self.lock.parent.symlink_to(target_dir, target_is_directory=True)
+        self.assertEqual(self.start(lock_mode="writable"), [])
+        self.assertFalse((target_dir / "lock").exists())
+        self.lock.parent.unlink()
+        self.lock.parent.mkdir()
+        target = self.root / "untouched-lock-target"
+        target.write_text("untouched")
+        self.lock.symlink_to(target)
+        self.assertEqual(self.start(lock_mode="writable"), [])
+        self.assertEqual(target.read_text(), "untouched")
+        self.lock.unlink()
+        os.mkfifo(self.lock)
+        self.assertEqual(self.start(lock_mode="writable"), [])
+        self.assertFalse(self.marker.exists())
+        self.assertFalse(self.pending.exists())
+
     @unittest.skipUnless(MACOS or shutil.which("flock"), "flock is unavailable")
     def test_busy_stream_skips_without_waiting_and_releases_on_exit(self) -> None:
-        self.state_dir.mkdir()
-        lock = self.state_dir / "whisperlive.lock"
-        lock.mkdir()
-        descriptor = os.open(lock, os.O_RDONLY)
+        self.lock.parent.mkdir(parents=True)
+        self.lock.write_bytes(b"existing")
+        inode = self.lock.stat().st_ino
+        descriptor = os.open(self.lock, os.O_RDWR)
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.assertEqual(self.start(), [])
@@ -273,6 +340,39 @@ class UsageCountsTests(unittest.TestCase):
             os.close(descriptor)
         # The mounted data now exists, so the next attempt is classified as an upgrade.
         self.assertEqual(self.start(), [UPGRADE])
+        self.assertEqual(self.lock.stat().st_ino, inode)
+        self.assertEqual(self.lock.read_bytes(), b"existing")
+
+    def test_transport_uses_one_bounded_curl_retry_and_preserves_wget_fallback(self) -> None:
+        mocks = r'''
+command() {
+  if [ "$#" = 2 ] && [ "$1" = -v ] && [ "$2" = curl ]; then
+    return "$TEST_CURL_ABSENT"
+  fi
+  builtin command "$@"
+}
+curl() { printf '%s\n' curl "$@" >> "$TEST_EVENTS"; return 22; }
+wget() { printf '%s\n' wget "$@" >> "$TEST_EVENTS"; }
+fetch_usage_asset "$1"
+'''
+        url = "https://example.invalid/counts/" + CPU_AMD64
+        for absent, status, args in (
+            ("0", 22, ["curl", "-fsSL", "--max-time", "5", "--retry", "1",
+                       "--retry-max-time", "7", "-o", "-", url]),
+            ("1", 0, ["wget", "-q", "-T", "5", "-O", "/dev/null", url]),
+        ):
+            with self.subTest(curl_absent=absent):
+                self.events.unlink(missing_ok=True)
+                env = {
+                    "PATH": os.defpath, "USAGE_BASE_URL": "https://example.invalid/counts/",
+                    "TEST_CURL_ABSENT": absent, "TEST_EVENTS": str(self.events),
+                }
+                result = subprocess.run(
+                    [BASH, "--noprofile", "--norc", "-euc", self.functions + "\n" + mocks, "_", CPU_AMD64],
+                    cwd=self.root, env=env, capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(self.events.read_text().splitlines(), args)
 
 
 if __name__ == "__main__":
