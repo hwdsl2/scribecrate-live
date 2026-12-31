@@ -8,8 +8,6 @@
 
 ScribeCrate Live 是一个自托管的实时语音转文字服务器，由 [WhisperLive](https://github.com/collabora/WhisperLive) 和 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 提供支持。它通过 WebSocket 为实时麦克风音频和音频流提供转录及语音译成英语的功能，并通过 OpenAI 兼容 REST API 提供音频文件转录。可使用 Docker 在 CPU 或 NVIDIA GPU 上部署。镜像基于 Debian（python:3.12-slim）。
 
-> 本项目原名为 `docker-whisper-live`，由 [hwdsl2](https://github.com/hwdsl2) 维护。Docker 镜像名称仍为 `hwdsl2/whisper-live-server`。
-
 **功能特性：**
 
 - **实时 WebSocket 转录：** 转录实时麦克风音频或音频流，并逐步返回分段结果
