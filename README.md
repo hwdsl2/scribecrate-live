@@ -24,7 +24,7 @@ ScribeCrate Live is a self-hosted real-time speech-to-text server powered by [Wh
 
 **Try it online:** [Open in Colab](https://selfhostedaistack.com/scribecrate-live-notebook) (no Docker or local installation required)
 
-Also available as part of the [Self-Hosted AI Stack](https://github.com/hwdsl2/self-hosted-ai-stack), which deploys a complete self-hosted AI stack with a single command.
+**Also available:** [ScribeCrate](https://github.com/hwdsl2/scribecrate) for transcribing recordings, [SpeakCrate](https://github.com/hwdsl2/speakcrate) for text-to-speech, and [Self-Hosted AI Stack](https://github.com/hwdsl2/self-hosted-ai-stack) for a full Docker Compose setup.
 
 > 📘 **The Self-Hosted AI Builder’s Guide** shows how to configure this service and connect it to other self-hosted AI tools. **Ebook now $0.99** on [Kindle](https://books2read.com/aiguide?store=amazon) and [Google Play](https://books2read.com/aiguide?store=google) · [Paperback](https://books2read.com/aiguide?store=amazon-paperback&format=PAPERBACK)
 
