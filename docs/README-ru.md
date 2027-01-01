@@ -22,7 +22,7 @@ ScribeCrate Live представляет собой сервер транскр
 
 **Попробовать онлайн:** [Открыть в Colab](https://selfhostedaistack.com/scribecrate-live-notebook) (Docker и локальная установка не требуются)
 
-**Также доступно:** [ScribeCrate](https://github.com/hwdsl2/scribecrate/blob/main/docs/README-ru.md) для расшифровки аудиозаписей, [SpeakCrate](https://github.com/hwdsl2/speakcrate/blob/main/docs/README-ru.md) для синтеза речи и [Self-Hosted AI Stack](https://github.com/hwdsl2/self-hosted-ai-stack/blob/main/docs/README-ru.md) для развёртывания полного AI-стека с Docker Compose.
+**Также доступно:** [ScribeCrate](https://github.com/hwdsl2/scribecrate/blob/main/docs/README-ru.md) для расшифровки аудиозаписей ([ScribeCrate в выпуске Linus Tech Tips](https://www.youtube.com/watch?v=zjON__Yeak0&t=169s)), [SpeakCrate](https://github.com/hwdsl2/speakcrate/blob/main/docs/README-ru.md) для синтеза речи и [Self-Hosted AI Stack](https://github.com/hwdsl2/self-hosted-ai-stack/blob/main/docs/README-ru.md) для развёртывания полного AI-стека с Docker Compose.
 
 > 📘 **The Self-Hosted AI Builder’s Guide** показывает, как настроить этот сервис и подключить его к другим инструментам ИИ в собственной инфраструктуре. **Электронная книга сейчас за $0.99** ([Kindle](https://books2read.com/aiguide?store=amazon) и [Google Play](https://books2read.com/aiguide?store=google)) · [Книга в мягкой обложке](https://books2read.com/aiguide?store=amazon-paperback&format=PAPERBACK)
 

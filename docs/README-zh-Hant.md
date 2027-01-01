@@ -22,7 +22,7 @@ ScribeCrate Live 是一個自託管的即時語音轉文字伺服器，由 [Whis
 
 **線上試用：** [在 Colab 中開啟](https://selfhostedaistack.com/scribecrate-live-notebook)（無需 Docker 或本機安裝）
 
-**另提供：** [ScribeCrate](https://github.com/hwdsl2/scribecrate/blob/main/docs/README-zh-Hant.md)（錄音轉文字）、[SpeakCrate](https://github.com/hwdsl2/speakcrate/blob/main/docs/README-zh-Hant.md)（文字轉語音）和 [Self-Hosted AI Stack](https://github.com/hwdsl2/self-hosted-ai-stack/blob/main/docs/README-zh-Hant.md)（使用 Docker Compose 部署完整的 AI 技術堆疊）。
+**另提供：** [ScribeCrate](https://github.com/hwdsl2/scribecrate/blob/main/docs/README-zh-Hant.md)（錄音轉文字，[曾登上 Linus Tech Tips 頻道](https://www.youtube.com/watch?v=zjON__Yeak0&t=169s)）、[SpeakCrate](https://github.com/hwdsl2/speakcrate/blob/main/docs/README-zh-Hant.md)（文字轉語音）和 [Self-Hosted AI Stack](https://github.com/hwdsl2/self-hosted-ai-stack/blob/main/docs/README-zh-Hant.md)（使用 Docker Compose 部署完整的 AI 技術堆疊）。
 
 > 📘 **The Self-Hosted AI Builder’s Guide** 說明如何設定此服務，並將其與其他自架 AI 工具整合。 **電子書現價 $0.99**（[Kindle](https://books2read.com/aiguide?store=amazon)、[Google Play](https://books2read.com/aiguide?store=google)） · [平裝書](https://books2read.com/aiguide?store=amazon-paperback&format=PAPERBACK)
 
